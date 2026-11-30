@@ -54,7 +54,35 @@ async def test_create_reaction_with_pb(
     reaction_pb = load_message(b64decode(response_data["binpb"]), Reaction, "binpb")
     assert reaction_pb.reaction_id == response_data["pb_reaction_id"] == "test"
     assert response_data["is_valid"] is True
-    assert response_data["validation"] == {"errors": [], "warnings": []}
+    assert response_data["validation"] == {"errors": [], "warnings": [], "info": []}
+
+
+async def test_create_reaction_reports_info_on_a_valid_reaction(
+    api_client, mock_authenticated_user, test_db_session
+):
+    dataset = await create_test_dataset(test_db_session, mock_authenticated_user)
+    pb_dataset = load_message(
+        read_testdata_bytes("ord-nielsen-example.txtpb"), Dataset, "txtpb"
+    )
+    pb_reaction = pb_dataset.reactions[0]
+    pb_reaction.provenance.ClearField("doi")
+    pb_reaction.provenance.ClearField("publication_url")
+    payload = {"binpb": b64encode(pb_reaction.SerializeToString()).decode()}
+
+    response_data = (
+        api_client.post(f"/api/v1/datasets/{dataset.id}/reactions", json=payload)
+        .raise_for_status()
+        .json()
+    )
+    assert response_data["is_valid"] is True
+    assert response_data["validation"] == {
+        "errors": [],
+        "warnings": [],
+        "info": [
+            "Suggestion: add a doi, patent, or publication_url to the reaction "
+            "provenance"
+        ],
+    }
 
 
 async def test_upload_reaction(api_client, mock_authenticated_user, test_db_session):

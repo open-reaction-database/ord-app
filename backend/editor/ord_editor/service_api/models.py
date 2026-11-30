@@ -186,7 +186,7 @@ class DatasetGroupAssociationModel(BaseModel):
 
 
 class ReactionModel(BaseModel):
-    # Validation errors/warnings are computed per request and attached for serialization;
+    # Validation findings are computed per request and attached for serialization;
     # they are not persisted. __allow_unmapped__ tells SQLAlchemy to treat this plain
     # annotation as an ordinary attribute rather than a mapped column.
     __allow_unmapped__ = True

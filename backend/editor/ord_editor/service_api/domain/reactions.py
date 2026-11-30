@@ -126,9 +126,7 @@ class ReactionsUseCase:
         pb_reaction.reaction_id = pb_reaction.reaction_id or uuid4().hex
 
         # validate reaction
-        is_reaction_valid, errors, warnings = await async_validate_pb_reaction(
-            pb_reaction
-        )
+        is_reaction_valid, validation = await async_validate_pb_reaction(pb_reaction)
         insert_data = {
             "pb_reaction_id": pb_reaction.reaction_id,
             "binpb": pb_reaction.SerializeToString(),
@@ -140,7 +138,7 @@ class ReactionsUseCase:
             dataset_id, self.current_user.id, payload=insert_data
         )
 
-        db_reaction.validation = {"errors": errors, "warnings": warnings}
+        db_reaction.validation = validation
         return db_reaction
 
     async def create(
@@ -217,10 +215,6 @@ class ReactionsUseCase:
 
         reaction = await self._create_reaction(dataset_id, pb_reaction)
         await self.dataset_repo.update_modified_at(dataset_id)
-
-        is_valid, errors, warning = await async_validate_pb_reaction(pb_reaction)
-        reaction.is_valid = is_valid
-        reaction.validation = {"errors": errors, "warnings": warning}
         return reaction
 
     async def paginate(
@@ -237,8 +231,7 @@ class ReactionsUseCase:
         if reaction := await self.reaction_repo.get(
             id=reaction_id, dataset_id=dataset_id
         ):
-            _, errors, warning = await async_validate_pb_reaction(reaction.pb)
-            reaction.validation = {"errors": errors, "warnings": warning}
+            _, reaction.validation = await async_validate_pb_reaction(reaction.pb)
             return reaction
         raise EntityNotFoundError(f"Reaction with id={reaction_id} not found")
 
@@ -280,7 +273,7 @@ class ReactionsUseCase:
                 f"Reaction with id={pb_reaction.reaction_id} already exists"
             )
 
-        is_valid, errors, warning = await async_validate_pb_reaction(pb_reaction)
+        is_valid, validation = await async_validate_pb_reaction(pb_reaction)
         updating_data = {
             "binpb": pb_reaction.SerializeToString(),
             "pb_reaction_id": pb_reaction.reaction_id,
@@ -293,7 +286,7 @@ class ReactionsUseCase:
         if reaction is None:
             raise EntityNotFoundError(f"Reaction with id={reaction_id} not found")
         await self.dataset_repo.update_modified_at(dataset_id)
-        reaction.validation = {"errors": errors, "warnings": warning}
+        reaction.validation = validation
         return reaction
 
     async def delete(self, dataset_id: int, reaction_id: int) -> None:
