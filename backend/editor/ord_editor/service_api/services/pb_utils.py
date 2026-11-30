@@ -168,7 +168,7 @@ def validation_findings(output: ValidationOutput) -> dict[str, list[str]]:
         output: What ord-schema's ``validate_message`` returned.
 
     Returns:
-        The errors, warnings, and info, keyed by those names. Only errors make a message
+        Lists keyed ``errors``, ``warnings``, and ``info``. Only errors make a message
         invalid; info findings, such as suggested additions, need no action.
     """
     return {

@@ -158,7 +158,7 @@ const DRAWERS: Array<{ name: string; open: (page: Page) => Promise<void> }> = [
     name: 'a reaction’s validation messages',
     open: async page => {
       await openReaction(page);
-      // The fixture reaction fails validation with one error, one warning, and one suggestion.
+      // The fixture reaction has one error, one warning, and one suggestion.
       await page.getByRole('button', { name: /error/ }).click();
     },
   },

@@ -77,7 +77,6 @@ function filterErrorWarningMessagesByPath(
   }));
 }
 
-// One badge per severity, in the order they show.
 const SEVERITY_BADGES = [
   { severity: 'errors', color: 'red', tooltip: classes.errorTooltip },
   { severity: 'warnings', color: 'yellow', tooltip: classes.warningTooltip },
