@@ -101,14 +101,18 @@ export type ErrorWarningMessage =
   | ErrorWarningMessageTextOnly
   | ErrorWarningMessageWithPath;
 
+// ord-schema's findings by severity. Only errors make a reaction invalid; info findings,
+// such as suggested additions, need no action.
 export interface OrdValidation {
   errors: Array<string>;
   warnings: Array<string>;
+  info: Array<string>;
 }
 
 export interface ReactionValidation {
   errors: Array<ErrorWarningMessage>;
   warnings: Array<ErrorWarningMessage>;
+  info: Array<ErrorWarningMessage>;
 }
 
 interface ReactionMolBlockProducts {

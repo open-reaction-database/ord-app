@@ -30,9 +30,13 @@ import type { PreviewsById } from '#reaction/previews/previews.types.ts';
 import type { ReactionInput } from '#reaction/model/reactionsInputs/reactionInputs.types.ts';
 import { ordBinpbToReaction } from './reactions.converters.ts';
 import { replaceNameIdInReactionComponentPath } from '#reaction/model/utils/replaceNameIdInReactionComponentPath.ts';
+import { ReactionSchema } from '@buf/open-reaction-database_ord-schema.bufbuild_es/ord-schema/proto/reaction_pb';
 
 type MergeArrayOptions = Parameters<Required<Options>['mergeArray']>[0];
 const protobufClassRegExp = /<class '.+'> /g;
+// A validation message's location starts with a field of the Reaction; text before a
+// colon that names none, such as "Suggestion: ...", is part of the message.
+const reactionFieldNames = new Set(ReactionSchema.fields.map(field => field.name));
 
 function mergeArray({ isMergeableObject, deepmerge, clone }: MergeArrayOptions) {
   return function (target: Array<unknown>, source: Array<unknown>) {
@@ -211,6 +215,9 @@ function parseErrorWarning(text: string, reaction: AppReaction): ErrorWarningMes
   }
   const [error, ...rest] = text.split(':');
   const path = error.replace(/\["?/g, '.').replace(/"?]/g, '');
+  if (!reactionFieldNames.has(path.split('.')[0])) {
+    return { text };
+  }
   const reactionComponentPath = path.split('.').map(item => {
     const parsedNumber = Number.parseInt(item);
     if (Number.isNaN(parsedNumber)) {
@@ -232,29 +239,27 @@ function parseErrorWarning(text: string, reaction: AppReaction): ErrorWarningMes
   }
 }
 
+const parseMessages = (
+  messages: Array<string>,
+  reaction: AppReaction,
+): Array<ErrorWarningMessage> =>
+  messages.map(item =>
+    parseErrorWarning(item.replace(protobufClassRegExp, ''), reaction),
+  );
+
 export const parseValidation = (
   validation: OrdValidation,
   reaction: AppReaction,
-): ReactionValidation => {
-  const errorsWithoutClassNames = validation.errors.map(item =>
-    item.replace(protobufClassRegExp, ''),
-  );
-  const warningsWithoutClassNames = validation.warnings.map(item =>
-    item.replace(protobufClassRegExp, ''),
-  );
+): ReactionValidation => ({
+  errors: parseMessages(validation.errors, reaction),
+  warnings: parseMessages(validation.warnings, reaction),
+  info: parseMessages(validation.info, reaction),
+});
 
-  const parsedErrors = errorsWithoutClassNames.map(item =>
-    parseErrorWarning(item, reaction),
-  );
-  const parsedWarnings = warningsWithoutClassNames.map(item =>
-    parseErrorWarning(item, reaction),
-  );
-
-  return {
-    errors: parsedErrors,
-    warnings: parsedWarnings,
-  };
-};
+export const hasValidationFindings = (validation: ReactionValidation): boolean =>
+  validation.errors.length > 0 ||
+  validation.warnings.length > 0 ||
+  validation.info.length > 0;
 
 export const parseReaction = ({
   binpb,

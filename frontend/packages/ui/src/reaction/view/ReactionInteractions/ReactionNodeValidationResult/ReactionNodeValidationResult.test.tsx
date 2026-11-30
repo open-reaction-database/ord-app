@@ -24,10 +24,15 @@ const validation = {
     { path: ['inputs', '0'], originalPath: 'inputs.0.b', text: 'e2' },
   ],
   warnings: [{ path: ['inputs', '0'], originalPath: 'inputs.0.c', text: 'w1' }],
+  info: [
+    { path: ['inputs', '0'], originalPath: 'inputs.0.d', text: 'i1' },
+    { path: ['inputs', '0'], originalPath: 'inputs.0.e', text: 'i2' },
+    { path: ['inputs', '0'], originalPath: 'inputs.0.f', text: 'i3' },
+  ],
 } as unknown as ReactionValidation;
 
 describe('ReactionNodeValidationResultDisplay', () => {
-  it('shows red/yellow badges with the error and warning counts matching the path', () => {
+  it('shows red, yellow, and blue badges with the counts of each severity at the path', () => {
     const { getByText } = renderWithMantine(
       <ReactionNodeValidationResultDisplay
         pathComponents={['inputs', '0']}
@@ -36,6 +41,7 @@ describe('ReactionNodeValidationResultDisplay', () => {
     );
     expect(getByText('2')).toBeInTheDocument(); // errors at this path
     expect(getByText('1')).toBeInTheDocument(); // warnings at this path
+    expect(getByText('3')).toBeInTheDocument(); // info at this path
   });
 
   it('renders nothing when no messages match the path', () => {
@@ -47,6 +53,7 @@ describe('ReactionNodeValidationResultDisplay', () => {
     );
     expect(queryByText('2')).not.toBeInTheDocument();
     expect(queryByText('1')).not.toBeInTheDocument();
+    expect(queryByText('3')).not.toBeInTheDocument();
   });
 
   it('matches messages under a parent-path prefix (substring path match)', () => {
@@ -59,5 +66,6 @@ describe('ReactionNodeValidationResultDisplay', () => {
     );
     expect(getByText('2')).toBeInTheDocument();
     expect(getByText('1')).toBeInTheDocument();
+    expect(getByText('3')).toBeInTheDocument();
   });
 });

@@ -108,6 +108,8 @@ const PAGES: Array<NarrowPage> = [
     name: 'a reaction page',
     open: openReaction,
     whole: page => [
+      // The last of the validation badge's counts, beside the page's buttons.
+      page.getByText('1 suggestion', { exact: true }),
       page.getByText('Save as Template', { exact: true }),
       page.getByText('Download Reaction', { exact: true }),
     ],
@@ -156,7 +158,7 @@ const DRAWERS: Array<{ name: string; open: (page: Page) => Promise<void> }> = [
     name: 'a reaction’s validation messages',
     open: async page => {
       await openReaction(page);
-      // The fixture reaction fails validation with one error and one warning.
+      // The fixture reaction fails validation with one error, one warning, and one suggestion.
       await page.getByRole('button', { name: /error/ }).click();
     },
   },

@@ -353,7 +353,11 @@ describe('reactions.reducer — optimistic-edit rollback (#615)', () => {
   it('keeps the validation of a reaction with unsaved edits when it loads again', () => {
     const stored = {
       ...reaction(1, { notes: { text: 'original' } }),
-      validation: { errors: [{ text: 'stored', path: ['notes'] }], warnings: [] },
+      validation: {
+        errors: [{ text: 'stored', path: ['notes'] }],
+        warnings: [],
+        info: [],
+      },
     };
     const edited = editNotes({ reactionsById: { 1: stored } as never }, 'edited');
     const reloaded = reduce(
@@ -363,6 +367,7 @@ describe('reactions.reducer — optimistic-edit rollback (#615)', () => {
         validation: {
           errors: [{ text: 'loaded', path: ['inputs', 'fresh'] }],
           warnings: [],
+          info: [],
         },
         previews: {},
       } as never),

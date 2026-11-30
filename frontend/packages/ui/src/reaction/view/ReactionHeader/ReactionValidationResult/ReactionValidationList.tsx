@@ -19,9 +19,13 @@ import {
   type ReactionValidation,
 } from '#reaction/model/reactions.types.ts';
 import { reactionFlatPathToSidebars } from '#reaction/model/reactions.utils.ts';
-import { CrossCircleIcon, WarningIcon } from '#theme/icons/index.ts';
 import classes from './reactionValidationResult.module.scss';
 import { useDrawer } from '#reaction/provider/reactionProvider.hooks.ts';
+import { ValidationSeverityIcon } from './ValidationSeverityIcon.tsx';
+import {
+  VALIDATION_SEVERITIES,
+  type ValidationSeverity,
+} from './validationSeverities.ts';
 
 interface ReactionValidationListProps {
   opened: boolean;
@@ -32,12 +36,12 @@ interface ReactionValidationListProps {
 interface ErrorWarningMessageDisplayProps {
   message: ErrorWarningMessage;
   onClose: () => void;
-  type: 'warning' | 'error';
+  severity: ValidationSeverity;
 }
 
 function ErrorWarningMessageDisplay({
   message,
-  type,
+  severity,
   onClose,
 }: Readonly<ErrorWarningMessageDisplayProps>) {
   const drawer = useDrawer();
@@ -53,11 +57,7 @@ function ErrorWarningMessageDisplay({
       wrap="wrap"
       gap="xs"
     >
-      {type === 'warning' ? (
-        <WarningIcon className={classes.icon} />
-      ) : (
-        <CrossCircleIcon className={classes.icon} />
-      )}
+      <ValidationSeverityIcon severity={severity} />
       <Text className={classes.path}>
         {'path' in message && (
           <Anchor onClick={onClick}>{message.originalPath}:</Anchor>
@@ -85,22 +85,16 @@ export function ReactionValidationList({
         direction="column"
         gap="xs"
       >
-        {validation.errors.map((error, index) => (
-          <ErrorWarningMessageDisplay
-            message={error}
-            type="error"
-            key={`${error.text}_${index}`}
-            onClose={onClose}
-          />
-        ))}
-        {validation.warnings.map((warning, index) => (
-          <ErrorWarningMessageDisplay
-            message={warning}
-            type="warning"
-            key={`${warning.text}_${index}`}
-            onClose={onClose}
-          />
-        ))}
+        {VALIDATION_SEVERITIES.flatMap(({ severity }) =>
+          validation[severity].map((message, index) => (
+            <ErrorWarningMessageDisplay
+              message={message}
+              severity={severity}
+              key={`${severity}_${message.text}_${index}`}
+              onClose={onClose}
+            />
+          )),
+        )}
       </Flex>
     </Drawer>
   );

@@ -222,7 +222,7 @@ describe('parseValidation', () => {
 
   it('returns plain text for a message with no path separator', () => {
     const result = parseValidation(
-      { errors: [], warnings: ['just a warning'] } as OrdValidation,
+      { errors: [], warnings: ['just a warning'], info: [] },
       reaction,
     );
     expect(result.warnings).toEqual([{ text: 'just a warning' }]);
@@ -233,6 +233,7 @@ describe('parseValidation', () => {
     const validation = {
       errors: ['<class \'ord.Reaction\'> inputs["reagentA"].value: bad value'],
       warnings: [],
+      info: [],
     } as OrdValidation;
     expect(parseValidation(validation, reaction).errors).toEqual([
       {
@@ -247,9 +248,31 @@ describe('parseValidation', () => {
     const validation = {
       errors: ['inputs["ghost"].value: orphaned'],
       warnings: [],
+      info: [],
     } as OrdValidation;
     expect(parseValidation(validation, reaction).errors).toEqual([
       { text: 'inputs["ghost"].value: orphaned' },
+    ]);
+  });
+
+  it('parses info findings, reading a path only where one names a reaction field', () => {
+    const validation: OrdValidation = {
+      errors: [],
+      warnings: [],
+      info: [
+        'Suggestion: add a doi, patent, or publication_url to the reaction provenance',
+        'notes.procedure_details: Suggestion: say more',
+      ],
+    };
+    expect(parseValidation(validation, reaction).info).toEqual([
+      {
+        text: 'Suggestion: add a doi, patent, or publication_url to the reaction provenance',
+      },
+      {
+        text: ' Suggestion: say more',
+        path: ['notes', 'procedure_details'],
+        originalPath: 'notes.procedure_details',
+      },
     ]);
   });
 });
@@ -283,11 +306,16 @@ describe('parseReaction', () => {
 
   it('parses validation when present', () => {
     const result = parseReaction(
-      reactionResponse(2, { errors: ['plain error'], warnings: [] }),
+      reactionResponse(2, {
+        errors: ['plain error'],
+        warnings: [],
+        info: ['Suggestion: add a doi'],
+      }),
     );
     expect(result.validation).toEqual({
       errors: [{ text: 'plain error' }],
       warnings: [],
+      info: [{ text: 'Suggestion: add a doi' }],
     });
   });
 });

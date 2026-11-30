@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { fireEvent } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { renderWithReaction } from '#testing/renderWithReaction.tsx';
 import { ReactionValidationResult } from './ReactionValidationResult.tsx';
@@ -26,11 +27,36 @@ describe('ReactionValidationResult', () => {
         validation: {
           errors: [{ text: 'a' }, { text: 'b' }],
           warnings: [{ text: 'c' }],
+          info: [{ text: 'd' }, { text: 'e' }, { text: 'f' }],
         },
       },
     });
     expect(getByText('2 errors')).toBeInTheDocument();
     expect(getByText('1 warning')).toBeInTheDocument();
+    expect(getByText('3 suggestions')).toBeInTheDocument();
+  });
+
+  it('shows the counts of a valid reaction with only suggestions, and lists them', async () => {
+    const { getByRole, findByText, queryByText } = renderWithReaction(
+      <ReactionValidationResult />,
+      {
+        editable: true,
+        record: {
+          is_valid: true,
+          validation: {
+            errors: [],
+            warnings: [],
+            info: [{ text: 'Suggestion: add a doi' }],
+          },
+        },
+      },
+    );
+    expect(queryByText('Reaction is Valid')).not.toBeInTheDocument();
+    expect(getByRole('button', { name: /1 suggestion/ })).toHaveTextContent(
+      '0 errors0 warnings1 suggestion',
+    );
+    fireEvent.click(getByRole('button', { name: /1 suggestion/ }));
+    expect(await findByText('Suggestion: add a doi')).toBeInTheDocument();
   });
 
   it('shows no badge for a reaction that carries no validity, such as a template', () => {
@@ -48,5 +74,6 @@ describe('ReactionValidationResult', () => {
     });
     expect(queryByText(/error/)).not.toBeInTheDocument();
     expect(queryByText(/warning/)).not.toBeInTheDocument();
+    expect(queryByText(/suggestion/)).not.toBeInTheDocument();
   });
 });
