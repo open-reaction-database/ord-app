@@ -636,7 +636,7 @@ describe('overlapping edits to one reaction', () => {
       data: {
         ...accepted().data,
         is_valid: false,
-        validation: { errors: ['Reaction: needs an outcome'], warnings: [] },
+        validation: { errors: ['Reaction: needs an outcome'], warnings: [], info: [] },
         molblocks: { inputs: { in1: ['molblock'] }, outcomes: [], workups: [] },
       },
     });

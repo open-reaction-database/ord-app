@@ -27,7 +27,11 @@ from google.protobuf.message import Message
 from ord_schema import parquet as parquet_dataset
 from ord_schema.proto.dataset_pb2 import Dataset
 from ord_schema.proto.reaction_pb2 import Reaction
-from ord_schema.validations import ValidationOptions, validate_message
+from ord_schema.validations import (
+    ValidationOptions,
+    ValidationOutput,
+    validate_message,
+)
 from starlette.concurrency import run_in_threadpool
 
 # Constrained to the proto messages this module serializes; load_message returns
@@ -157,11 +161,28 @@ def _adjust_error(error: str) -> str:
     return message.strip()
 
 
+def validation_findings(output: ValidationOutput) -> dict[str, list[str]]:
+    """Lists a validation's findings by severity, each with the message name stripped.
+
+    Args:
+        output: What ord-schema's ``validate_message`` returned.
+
+    Returns:
+        Lists keyed ``errors``, ``warnings``, and ``info``. Only errors make a message
+        invalid; info findings, such as suggested additions, need no action.
+    """
+    return {
+        "errors": list(map(_adjust_error, output.errors)),
+        "warnings": list(map(_adjust_error, output.warnings)),
+        "info": list(map(_adjust_error, output.info)),
+    }
+
+
 def validate_pb_reaction(
     reaction: Reaction | None,
     raise_on_error: bool = False,
     options: ValidationOptions = ValidationOptions(require_provenance=True),
-) -> tuple[bool | None, list[str], list[str]]:
+) -> tuple[bool | None, dict[str, list[str]]]:
     """Validates a Reaction against the ORD schema.
 
     Args:
@@ -171,32 +192,27 @@ def validate_pb_reaction(
         options: The ord-schema validation options.
 
     Returns:
-        Whether the reaction is valid (None when there is no reaction), its errors, and its
-        warnings, each with the message name stripped.
+        Whether the reaction is valid (None when there is no reaction), and its findings as
+        ``validation_findings`` lists them.
     """
     if reaction is None:
-        return None, [], []
+        return None, validation_findings(ValidationOutput())
 
     try:
         output = validate_message(
             reaction, raise_on_error=raise_on_error, options=options
         )
     except Exception as err:
-        return False, [str(err)], []
-    errors, warnings = (
-        list(map(_adjust_error, output.errors)),
-        list(map(_adjust_error, output.warnings)),
-    )
-    if errors:
-        return False, errors, warnings
-    return True, errors, warnings
+        return False, {"errors": [str(err)], "warnings": [], "info": []}
+    findings = validation_findings(output)
+    return not findings["errors"], findings
 
 
 async def async_validate_pb_reaction(
     reaction: Reaction | None,
     raise_on_error: bool = False,
     options: ValidationOptions = ValidationOptions(require_provenance=True),
-) -> tuple[bool | None, list[str], list[str]]:
+) -> tuple[bool | None, dict[str, list[str]]]:
     """Runs ``validate_pb_reaction`` in the thread pool, off the event loop.
 
     Validation is CPU-bound and can take long enough to stall other requests.

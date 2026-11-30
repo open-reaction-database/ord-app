@@ -26,6 +26,10 @@
   flex-shrink: 0;
 }
 
+.info {
+  color: var(--mantine-color-blue-6);
+}
+
 .closed {
   svg {
     transform: rotate(-90deg);

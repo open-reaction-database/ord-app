@@ -32,6 +32,7 @@ describe('ReactionNodeValidationResult under a provider', () => {
               },
             ],
             warnings: [],
+            info: [],
           },
         },
       },

@@ -11,13 +11,14 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Unit tests for the dataset (de)serialization helpers, focused on Parquet."""
+"""Unit tests for the protobuf helpers: (de)serialization and validation."""
 
 import pyarrow
 import pytest
 from google.protobuf import text_format
 from ord_schema.proto.dataset_pb2 import Dataset
 from ord_schema.proto.reaction_pb2 import Reaction, ReactionNotes
+from ord_schema.validations import ValidationOutput
 
 from ord_editor.conftest import read_testdata_text
 from ord_editor.service_api.services.pb_utils import (
@@ -26,8 +27,14 @@ from ord_editor.service_api.services.pb_utils import (
     load_dataset_message,
     load_message,
     validate_pb_kind_by_file_ext,
+    validate_pb_reaction,
+    validation_findings,
     write_dataset_message,
     write_message,
+)
+
+SUGGEST_SOURCE = (
+    "Suggestion: add a doi, patent, or publication_url to the reaction provenance"
 )
 
 
@@ -93,3 +100,53 @@ def test_write_parquet_requires_reactions_and_description():
     no_reactions = Dataset(name="n", description="d")
     with pytest.raises(ValueError, match="Dataset has no reactions"):
         write_dataset_message(no_reactions, "parquet")
+
+
+def _example_reaction() -> Reaction:
+    dataset = Dataset()
+    text_format.Parse(read_testdata_text("ord-nielsen-example.txtpb"), dataset)
+    return dataset.reactions[0]
+
+
+def test_validation_findings_strips_message_names():
+    output = ValidationOutput(
+        errors=['Reaction.inputs["base"].components[0]: Compounds require an amount'],
+        warnings=["Reaction.notes: Consider adding notes"],
+        info=[f"Reaction: {SUGGEST_SOURCE}"],
+    )
+    assert validation_findings(output) == {
+        "errors": ['inputs["base"].components[0]: Compounds require an amount'],
+        "warnings": ["notes: Consider adding notes"],
+        "info": [SUGGEST_SOURCE],
+    }
+
+
+def test_validate_pb_reaction_without_a_reaction():
+    assert validate_pb_reaction(None) == (
+        None,
+        {"errors": [], "warnings": [], "info": []},
+    )
+
+
+def test_validate_pb_reaction_reports_info_without_invalidating():
+    reaction = _example_reaction()
+    reaction.provenance.ClearField("doi")
+    reaction.provenance.ClearField("publication_url")
+    assert validate_pb_reaction(reaction) == (
+        True,
+        {"errors": [], "warnings": [], "info": [SUGGEST_SOURCE]},
+    )
+
+
+def test_validate_pb_reaction_reports_errors_beside_info():
+    is_valid, validation = validate_pb_reaction(Reaction())
+    assert is_valid is False
+    assert "Reaction requires provenance" in validation["errors"]
+    assert validation["info"] == [SUGGEST_SOURCE]
+
+
+def test_validate_pb_reaction_reports_a_raised_error_alone():
+    is_valid, validation = validate_pb_reaction(Reaction(), raise_on_error=True)
+    assert is_valid is False
+    assert len(validation["errors"]) == 1
+    assert validation["warnings"] == validation["info"] == []

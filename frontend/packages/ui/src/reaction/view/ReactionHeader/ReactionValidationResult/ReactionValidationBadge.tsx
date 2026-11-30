@@ -15,8 +15,11 @@
  */
 import type { Optional } from '#reaction/model/reactionEntity/reactionEntity.types.ts';
 import type { ReactionValidation } from '#reaction/model/reactions.types.ts';
-import { CheckCircleIcon, CrossCircleIcon, WarningIcon } from '#theme/icons/index.ts';
+import { hasValidationFindings } from '#reaction/model/reactions.utils.ts';
+import { CheckCircleIcon, CrossCircleIcon } from '#theme/icons/index.ts';
 import classes from './reactionValidationResult.module.scss';
+import { ValidationSeverityIcon } from './ValidationSeverityIcon.tsx';
+import { VALIDATION_SEVERITIES } from './validationSeverities.ts';
 import { Badge, Flex, Text, Button, type ButtonProps } from '@mantine/core';
 
 const amountText = (count: number, singleLabel: string) =>
@@ -44,10 +47,7 @@ export function ReactionValidationBadge({
   validation,
   onClick,
 }: Readonly<ReactionValidationBadgeProps>) {
-  const hasDataToDisplay =
-    validation && (validation.errors.length > 0 || validation.warnings.length > 0);
-
-  if (hasDataToDisplay) {
+  if (validation && hasValidationFindings(validation)) {
     return (
       <Button
         onClick={onClick}
@@ -57,24 +57,18 @@ export function ReactionValidationBadge({
           align="center"
           gap="sm"
         >
-          <Flex
-            align="center"
-            gap="xs"
-          >
-            <CrossCircleIcon className={classes.icon} />
-            <Text className={classes.text}>
-              {amountText(validation.errors.length, 'error')}
-            </Text>
-          </Flex>
-          <Flex
-            align="center"
-            gap="xs"
-          >
-            <WarningIcon className={classes.icon} />
-            <Text className={classes.text}>
-              {amountText(validation.warnings.length, 'warning')}
-            </Text>
-          </Flex>
+          {VALIDATION_SEVERITIES.map(({ severity, noun }) => (
+            <Flex
+              key={severity}
+              align="center"
+              gap="xs"
+            >
+              <ValidationSeverityIcon severity={severity} />
+              <Text className={classes.text}>
+                {amountText(validation[severity].length, noun)}
+              </Text>
+            </Flex>
+          ))}
         </Flex>
       </Button>
     );

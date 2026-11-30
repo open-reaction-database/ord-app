@@ -25,6 +25,7 @@ from ord_editor.service_api.services.pb_utils import load_message
 class _ReactionValidation(BaseSchema):
     errors: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    info: list[str] = Field(default_factory=list)
 
 
 class ReactionsQueryParams(BaseSchema):

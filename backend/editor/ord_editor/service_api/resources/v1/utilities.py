@@ -18,13 +18,17 @@ from fastapi import APIRouter, Request, Response
 from ord_schema import resolvers
 from ord_schema.message_helpers import create_message, molblock_from_compound
 from ord_schema.proto.reaction_pb2 import Compound
-from ord_schema.validations import ValidationOptions, validate_message
+from ord_schema.validations import (
+    ValidationOptions,
+    ValidationOutput,
+    validate_message,
+)
 
 from ord_editor.service_api.schemas.utilites import (
     ResolveCompoundInputs,
     ResolveCompoundOutputs,
 )
-from ord_editor.service_api.services.pb_utils import send_message
+from ord_editor.service_api.services.pb_utils import send_message, validation_findings
 from ord_editor.service_api.services.resolvers import (
     canonicalize_smiles_cached,
     name_resolve_cached,
@@ -33,28 +37,16 @@ from ord_editor.service_api.services.resolvers import (
 router = APIRouter(tags=["utilities"])
 
 
-def adjust_error(error: str) -> str:
-    """Strips the message name from errors to make them more readable."""
-    fields = error.split(":")
-    location = ".".join(fields[0].strip().split(".")[1:])
-    message = ":".join(fields[1:])
-    if location:
-        return f"{location}: {message.strip()}"
-    return message.strip()
-
-
 @router.post("/validate/{message_type}")
-async def validate(message_type: str, request: Request) -> dict:
+async def validate(message_type: str, request: Request) -> dict[str, list[str]]:
     """Validates a protocol buffer message."""
     message = create_message(message_type)
     message.ParseFromString(await request.body())
     if message == type(message)():  # Skip empty messages.
-        return {"errors": [], "warnings": []}
+        return validation_findings(ValidationOutput())
     options = ValidationOptions(require_provenance=True)
     output = validate_message(message, raise_on_error=False, options=options)
-    errors = list(map(adjust_error, output.errors))
-    warnings = list(map(adjust_error, output.warnings))
-    return {"errors": errors, "warnings": warnings}
+    return validation_findings(output)
 
 
 @router.get("/resolve_input", response_model=None)

@@ -21,10 +21,11 @@ import type { ReactionValidation } from '#reaction/model/reactions.types.ts';
 const validation: ReactionValidation = {
   errors: [{ text: 'Reaction inputs are required' }],
   warnings: [{ text: 'Consider adding a yield' }],
+  info: [{ text: 'Suggestion: add a doi' }],
 };
 
 describe('ReactionValidationList', () => {
-  it('renders the drawer with the error and warning messages when opened', () => {
+  it('lists the errors, then the warnings, then the suggestions when opened', () => {
     const { getByText } = renderWithReaction(
       <ReactionValidationList
         opened
@@ -34,8 +35,15 @@ describe('ReactionValidationList', () => {
       { editable: true },
     );
     expect(getByText('Validation Results')).toBeInTheDocument();
-    expect(getByText('Reaction inputs are required')).toBeInTheDocument();
-    expect(getByText('Consider adding a yield')).toBeInTheDocument();
+    const error = getByText('Reaction inputs are required');
+    const warning = getByText('Consider adding a yield');
+    const suggestion = getByText('Suggestion: add a doi');
+    expect(error.compareDocumentPosition(warning)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(warning.compareDocumentPosition(suggestion)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 
   it('does not render the drawer contents when closed', () => {

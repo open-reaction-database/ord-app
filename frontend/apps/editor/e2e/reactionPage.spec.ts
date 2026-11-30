@@ -56,20 +56,20 @@ test('opens an entity in the drawer and closes it', async ({ page }) => {
 
 test.describe('appearance', () => {
   // A missing baseline is written by the attempt that finds it missing; a retry would then
-  // match it and pass, so this test does not retry.
+  // match it and pass, so these tests do not retry.
   test.describe.configure({ retries: 0 });
   // Tall enough for the whole reaction page (about 1040 px), so the footer, which is fixed
   // to the bottom of the viewport, sits below the content. A full-page capture of a shorter
   // viewport would draw the footer at the viewport's bottom edge, over the content.
   test.use({ viewport: { width: 1280, height: 1080 } });
+  // The baselines are rendered on CI's Linux runner; fonts and antialiasing differ
+  // elsewhere, so a local comparison would fail on rendering alone.
+  test.skip(
+    !process.env.CI,
+    'Screenshots are compared only in CI, where the baselines are made.',
+  );
 
   test('looks the same', async ({ page }) => {
-    // The baselines are rendered on CI's Linux runner; fonts and antialiasing differ
-    // elsewhere, so a local comparison would fail on rendering alone.
-    test.skip(
-      !process.env.CI,
-      'Screenshots are compared only in CI, where the baselines are made.',
-    );
     await waitForReactionPageToSettle(page);
     await expect(page).toHaveScreenshot('reaction-page.png', {
       mask: changingContent(page),
@@ -81,6 +81,22 @@ test.describe('appearance', () => {
     await expect(drawer.locator(LOADER)).toHaveCount(0);
     await expect(drawer.locator(PREVIEW)).toHaveCount(1);
     await expect(page).toHaveScreenshot('reaction-drawer.png', {
+      mask: changingContent(page),
+    });
+  });
+
+  test('lists the validation findings the same', async ({ page }) => {
+    await waitForReactionPageToSettle(page);
+    // The fixture reaction has one error, one warning, and one suggestion.
+    await page.getByRole('button', { name: /suggestion/ }).click();
+    await expect(
+      page
+        .getByRole('dialog')
+        .getByText(
+          'Suggestion: add a doi, patent, or publication_url to the reaction provenance',
+        ),
+    ).toBeVisible();
+    await expect(page).toHaveScreenshot('reaction-validation.png', {
       mask: changingContent(page),
     });
   });

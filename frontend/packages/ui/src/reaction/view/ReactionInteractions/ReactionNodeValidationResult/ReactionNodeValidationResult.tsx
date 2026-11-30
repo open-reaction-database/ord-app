@@ -77,52 +77,43 @@ function filterErrorWarningMessagesByPath(
   }));
 }
 
+const SEVERITY_BADGES = [
+  { severity: 'errors', color: 'red', tooltip: classes.errorTooltip },
+  { severity: 'warnings', color: 'yellow', tooltip: classes.warningTooltip },
+  { severity: 'info', color: 'blue', tooltip: classes.infoTooltip },
+] as const;
+
 export function ReactionNodeValidationResultDisplay({
   pathComponents,
   validation,
 }: Readonly<ReactionNodeValidationResultDisplayProps>) {
-  const errorsToDisplay = useMemo(() => {
-    return filterErrorWarningMessagesByPath(validation.errors, pathComponents);
-  }, [pathComponents, validation.errors]);
+  const badges = useMemo(
+    () =>
+      SEVERITY_BADGES.map(badge => ({
+        ...badge,
+        messages: filterErrorWarningMessagesByPath(
+          validation[badge.severity],
+          pathComponents,
+        ),
+      })).filter(badge => badge.messages.length > 0),
+    [pathComponents, validation],
+  );
 
-  const warningsToDisplay = useMemo(() => {
-    return filterErrorWarningMessagesByPath(validation.warnings, pathComponents);
-  }, [pathComponents, validation.warnings]);
-
-  const shouldDisplay = warningsToDisplay.length > 0 || errorsToDisplay.length > 0;
-
-  return shouldDisplay ? (
-    <>
-      {errorsToDisplay.length > 0 && (
-        <Tooltip
-          multiline
-          label={<ReactionNodeValidationTooltipContent messages={errorsToDisplay} />}
-          classNames={{ tooltip: classes.errorTooltip }}
-        >
-          <Badge
-            className={classes.badge}
-            color="red"
-          >
-            {errorsToDisplay.length}
-          </Badge>
-        </Tooltip>
-      )}
-      {warningsToDisplay.length > 0 && (
-        <Tooltip
-          multiline
-          label={<ReactionNodeValidationTooltipContent messages={warningsToDisplay} />}
-          classNames={{ tooltip: classes.warningTooltip }}
-        >
-          <Badge
-            className={classes.badge}
-            color="yellow"
-          >
-            {warningsToDisplay.length}
-          </Badge>
-        </Tooltip>
-      )}
-    </>
-  ) : null;
+  return badges.map(({ severity, color, tooltip, messages }) => (
+    <Tooltip
+      key={severity}
+      multiline
+      label={<ReactionNodeValidationTooltipContent messages={messages} />}
+      classNames={{ tooltip }}
+    >
+      <Badge
+        className={classes.badge}
+        color={color}
+      >
+        {messages.length}
+      </Badge>
+    </Tooltip>
+  ));
 }
 
 export function ReactionNodeValidationResult({

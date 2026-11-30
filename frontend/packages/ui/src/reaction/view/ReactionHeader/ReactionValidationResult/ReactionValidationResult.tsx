@@ -19,14 +19,13 @@ import { useEffect } from 'react';
 import { ReactionValidationBadge } from './ReactionValidationBadge.tsx';
 import { ReactionValidationList } from './ReactionValidationList.tsx';
 import { useReactionSnapshotField } from '#reaction/provider/reactionProvider.hooks.ts';
+import { hasValidationFindings } from '#reaction/model/reactions.utils.ts';
 
 export function ReactionValidationResult() {
   const [opened, { toggle, close }] = useDisclosure();
   const isValid = useReactionSnapshotField('is_valid');
   const validation = useReactionSnapshotField('validation') ?? null;
-  const hasErrorsWarnings =
-    validation !== null &&
-    (validation.errors.length > 0 || validation.warnings.length > 0);
+  const hasFindings = validation !== null && hasValidationFindings(validation);
 
   useEffect(() => {
     if (isValid) {
@@ -46,7 +45,7 @@ export function ReactionValidationResult() {
         validation={validation}
         onClick={toggle}
       />
-      {hasErrorsWarnings && (
+      {hasFindings && (
         <ReactionValidationList
           opened={opened}
           validation={validation}
