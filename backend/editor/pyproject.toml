@@ -23,11 +23,10 @@ dependencies = [
     "freezegun>=1.5.1,<2",
     "fastapi>=0.138.0,<0.200",
     "gunicorn>=23.0.0,<24",
-    "ord-schema>=0.9.6,<0.10",
+    "ord-schema>=0.10.0,<0.11",
     "protobuf>=5.29.6,<6",
-    # RDKit publishes Intel macOS wheels through 2025.9.3 and no source archive, so a
-    # later release cannot install there; ord-schema needs 2025.3.4 or later.
-    "rdkit>=2025.3.4,<2025.9.4",
+    # ord-schema needs 2026.9.1 or later.
+    "rdkit>=2026.9.1,<2027",
     "uvicorn>=0.34.0,<0.35",
     "python-multipart>=0.0.31,<0.1",
     "alembic>=1.14.1,<2",
@@ -57,6 +56,9 @@ dev = [
 
 [tool.uv]
 package = false
+# RDKit publishes no Intel macOS wheel for the releases ord-schema needs, and no source
+# archive, so the lock resolves for every platform but that one.
+environments = ["sys_platform != 'darwin' or platform_machine == 'arm64'"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
