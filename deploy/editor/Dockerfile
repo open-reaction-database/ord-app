@@ -14,10 +14,10 @@
 
 # uv from its release image, pinned by version and digest. A FROM line, unlike a
 # COPY --from image reference, is one Dependabot updates.
-FROM ghcr.io/astral-sh/uv:0.13.0@sha256:cdc6093146eb3ff6a40107b38f008b789e050e77ad87865e381d9917da55a168 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
 
 # Stage 1: Build the React app
-FROM node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 AS react-build
+FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS react-build
 
 WORKDIR /app
 
@@ -53,7 +53,7 @@ ARG GIT_COMMIT
 RUN VITE_GIT_COMMIT="$GIT_COMMIT" ORD_APP_REQUIRE_AUTH0=true npm run build -w apps/editor
 
 # Stage 2: Build the FastAPI backend
-FROM python:3.12-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1 AS fastapi-build
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS fastapi-build
 
 WORKDIR /app
 
