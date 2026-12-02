@@ -28,7 +28,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "peerDependencies": {
-    "@buf/open-reaction-database_ord-schema.bufbuild_es": "2.17.0-20261130173710-0f725c5ebfed.1",
+    "@buf/open-reaction-database_ord-schema.bufbuild_es": "2.17.0-20261202021008-bb820e88183b.1",
     "@bufbuild/protobuf": "^2.17.0",
     "@mantine/core": "^7.15.3",
     "@mantine/dates": "^7.15.3",
@@ -55,7 +55,7 @@
     "yup": "^1.6.1"
   },
   "devDependencies": {
-    "@buf/open-reaction-database_ord-schema.bufbuild_es": "2.17.0-20261130173710-0f725c5ebfed.1",
+    "@buf/open-reaction-database_ord-schema.bufbuild_es": "2.17.0-20261202021008-bb820e88183b.1",
     "@bufbuild/protobuf": "^2.17.0",
     "@mantine/core": "^7.15.3",
     "@mantine/dates": "^7.15.3",
