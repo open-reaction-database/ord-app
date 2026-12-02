@@ -415,7 +415,7 @@ wheels = [
 
 [[package]]
 name = "ord-schema"
-version = "0.10.0"
+version = "0.10.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "joblib" },
@@ -427,9 +427,9 @@ dependencies = [
     { name = "rdkit" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/44/0d/ce4d49f31059ea0684547b2cf58a2a8f12c1d3e7bff1d86b2a4473187e96/ord_schema-0.10.0.tar.gz", hash = "sha256:a9cb3dda98ba90830904ca83741b4c482742c1dde23bfbbf3d44d13782fe4449", size = 641959, upload-time = "2026-11-30T17:36:54.267Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/2c/cf/9533b568a04ddb023da6944af7d8eabba10128788bd3d4afc5233efb67a8/ord_schema-0.10.1.tar.gz", hash = "sha256:88eb1744c7a662f30f3a16b7b740c44758505327f3376e6d955880a804eb7e31", size = 647222, upload-time = "2026-12-02T02:09:40.58Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6e/15/e3d5d9b2da67c8caf4e363eedbcf99907a524114f8426ba6f586231acabe/ord_schema-0.10.0-py3-none-any.whl", hash = "sha256:06ffc0cb0320047aa02051868802a92b78f3399547c398e06b77404c8d9299b4", size = 707582, upload-time = "2026-11-30T17:36:52.778Z" },
+    { url = "https://files.pythonhosted.org/packages/76/ea/35a40bac44e721a61d69e050af8782913a63a1991b15facb3aa8aaf56846/ord_schema-0.10.1-py3-none-any.whl", hash = "sha256:2db9975c7ac86e1b807f58134cdfe1030265e099cbb3785d12daa7a13f5e30c4", size = 712926, upload-time = "2026-12-02T02:09:38.706Z" },
 ]
 
 [package.optional-dependencies]
@@ -480,7 +480,7 @@ requires-dist = [
     { name = "anthropic", specifier = ">=1.13,<2" },
     { name = "anyio", specifier = ">=4.15,<5" },
     { name = "fastapi", specifier = ">=0.138.0,<0.200" },
-    { name = "ord-schema", extras = ["huggingface", "nl", "search"], specifier = "==0.10.0" },
+    { name = "ord-schema", extras = ["huggingface", "nl", "search"], specifier = "==0.10.1" },
     { name = "pyarrow", specifier = ">=24,<25" },
     { name = "pydantic", specifier = ">=2.13,<3" },
     { name = "pydantic-settings", specifier = ">=2.14,<3" },

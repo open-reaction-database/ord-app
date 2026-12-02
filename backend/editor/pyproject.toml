@@ -23,7 +23,7 @@ dependencies = [
     "freezegun>=1.5.1,<2",
     "fastapi>=0.138.0,<0.200",
     "gunicorn>=23.0.0,<24",
-    "ord-schema>=0.10.0,<0.11",
+    "ord-schema>=0.10.1,<0.11",
     "protobuf>=5.29.6,<6",
     # ord-schema needs 2026.9.1 or later.
     "rdkit>=2026.9.1,<2027",
