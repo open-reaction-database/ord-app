@@ -13,7 +13,6 @@
 # limitations under the License.
 from collections.abc import AsyncIterator
 from typing import Any
-from uuid import uuid4
 
 import orjson
 from fastapi import Depends
@@ -57,6 +56,7 @@ from ord_editor.service_api.services.pb_utils import (
     load_message,
 )
 from ord_editor.service_api.services.postgresql import get_db_session
+from ord_editor.service_api.services.reaction_ids import new_placeholder_reaction_id
 
 # Reactions read per query while streaming a download, which bounds its memory.
 DOWNLOAD_BATCH_SIZE = 1000
@@ -188,32 +188,26 @@ class DatasetUseCases:
         return dataset
 
     async def add_reactions(self, dataset: DatasetModel, reactions: Any) -> None:
-        seen_ids = set()
-        reactions_ids = []
-
-        for reaction in reactions:
-            if not reaction.reaction_id:
-                reaction.reaction_id = uuid4().hex
-            elif reaction.reaction_id in seen_ids:
-                reaction.reaction_id = f"duplicate-{reaction.reaction_id}-{uuid4().hex}"
-            else:
-                reaction.reaction_id = (reaction.reaction_id or "").strip()
-                if not reaction.reaction_id:
-                    reaction.reaction_id = uuid4().hex
-
-            seen_ids.add(reaction.reaction_id)
-            reactions_ids.append(reaction.reaction_id)
+        # A reaction keeps its stripped reaction_id unless it is empty or taken, by an
+        # earlier reaction here or by one already in the dataset; then it gets a
+        # placeholder.
+        positions: dict[str, int] = {}
+        for index, reaction in enumerate(reactions):
+            reaction_id = reaction.reaction_id.strip()
+            if not reaction_id or reaction_id in positions:
+                reaction_id = new_placeholder_reaction_id()
+            reaction.reaction_id = reaction_id
+            positions[reaction_id] = index
 
         logger.debug(
-            f"Start processing <Dataset(id={dataset.id})> Reactions. Count={len(reactions_ids)}"
+            f"Start processing <Dataset(id={dataset.id})> Reactions. Count={len(positions)}"
         )
         async for item in self.reaction_repository.get_by_reaction_ids_gen(
-            dataset.id, reactions_ids
+            dataset.id, list(positions)
         ):
-            pb_reaction_idx = reactions_ids.index(item.pb_reaction_id)
             reactions[
-                pb_reaction_idx
-            ].reaction_id = f"duplicate-{item.pb_reaction_id}-{uuid4().hex}"
+                positions[item.pb_reaction_id]
+            ].reaction_id = new_placeholder_reaction_id()
 
         reactions_payload = [
             {

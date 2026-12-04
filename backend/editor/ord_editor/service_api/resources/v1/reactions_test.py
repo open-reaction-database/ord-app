@@ -14,6 +14,7 @@
 import json
 from base64 import b64decode, b64encode
 
+import pytest
 from faker import Faker
 from fastapi import status
 from ord_schema.proto.dataset_pb2 import Dataset
@@ -22,6 +23,7 @@ from ord_schema.proto.reaction_pb2 import Reaction, ReactionNotes
 from ord_editor.conftest import (
     create_test_dataset,
     create_test_reaction,
+    is_placeholder_reaction_id,
     read_testdata_bytes,
 )
 from ord_editor.service_api.schemas.base import MAX_CRITICAL_FIELD_LENGTH
@@ -100,74 +102,86 @@ async def test_upload_reaction(api_client, mock_authenticated_user, test_db_sess
     assert response_data["pb_reaction_id"] == pb_reaction.reaction_id
 
 
-async def test_upload_reaction_with_duplicate_reaction_id(
-    api_client, mock_authenticated_user, test_db_session
+def _add_reaction(
+    api_client, dataset_id: int, pb_reaction: Reaction, endpoint: str
+) -> str:
+    """Adds a reaction to a dataset and returns the reaction_id it is stored under.
+
+    Args:
+        api_client: The test client.
+        dataset_id: The dataset to add the reaction to.
+        pb_reaction: The reaction to add.
+        endpoint: ``"create"`` posts the reaction as base64 binpb; ``"upload"`` posts it
+            as a file.
+
+    Returns:
+        The stored reaction's ``pb_reaction_id``, checked against the reaction_id in its
+        stored binpb.
+    """
+    if endpoint == "create":
+        response = api_client.post(
+            f"/api/v1/datasets/{dataset_id}/reactions",
+            json={"binpb": b64encode(pb_reaction.SerializeToString()).decode()},
+        )
+    else:
+        response = api_client.post(
+            f"/api/v1/datasets/{dataset_id}/reactions/upload",
+            files={"file": ("reaction.pb", pb_reaction.SerializeToString())},
+        )
+    response_data = response.raise_for_status().json()
+    stored = load_message(b64decode(response_data["binpb"]), Reaction, "binpb")
+    assert stored.reaction_id == response_data["pb_reaction_id"]
+    return response_data["pb_reaction_id"]
+
+
+@pytest.mark.parametrize("endpoint", ["create", "upload"])
+async def test_add_reaction_with_duplicate_reaction_id(
+    endpoint, api_client, mock_authenticated_user, test_db_session
 ):
     dataset = await create_test_dataset(test_db_session, mock_authenticated_user)
     pb_reaction = Reaction(reaction_id="test")
 
-    response_data = (
-        api_client.post(
-            f"/api/v1/datasets/{dataset.id}/reactions/upload",
-            files={"file": ("reaction.pb", pb_reaction.SerializeToString())},
-        )
-        .raise_for_status()
-        .json()
-    )
-    assert response_data["pb_reaction_id"] == pb_reaction.reaction_id
-
-    response_data = (
-        api_client.post(
-            f"/api/v1/datasets/{dataset.id}/reactions/upload",
-            files={"file": ("reaction.pb", pb_reaction.SerializeToString())},
-        )
-        .raise_for_status()
-        .json()
-    )
-    assert response_data["pb_reaction_id"].startswith("duplicate-test")
+    assert _add_reaction(api_client, dataset.id, pb_reaction, endpoint) == "test"
+    # Each copy gets a fresh placeholder that carries nothing of the original's ID.
+    copies = [
+        _add_reaction(api_client, dataset.id, pb_reaction, endpoint) for _ in range(2)
+    ]
+    assert all(is_placeholder_reaction_id(copy) for copy in copies)
+    assert copies[0] != copies[1]
 
 
-async def test_create_with_duplicate_reaction_id(
-    api_client, mock_authenticated_user, test_db_session
+@pytest.mark.parametrize("endpoint", ["create", "upload"])
+@pytest.mark.parametrize("reaction_id", ["", "   "])
+async def test_add_reaction_without_reaction_id(
+    endpoint, reaction_id, api_client, mock_authenticated_user, test_db_session
 ):
     dataset = await create_test_dataset(test_db_session, mock_authenticated_user)
-    payload = {
-        "binpb": b64encode(Reaction(reaction_id="test").SerializeToString()).decode()
-    }
-
-    response_data = (
-        api_client.post(f"/api/v1/datasets/{dataset.id}/reactions", json=payload)
-        .raise_for_status()
-        .json()
+    pb_reaction = Reaction(
+        reaction_id=reaction_id, notes=ReactionNotes(procedure_details="stir")
     )
-    assert response_data["pb_reaction_id"] == "test"
 
-    response_data = (
-        api_client.post(f"/api/v1/datasets/{dataset.id}/reactions", json=payload)
-        .raise_for_status()
-        .json()
-    )
-    assert response_data["pb_reaction_id"].startswith("duplicate-test")
+    added = [
+        _add_reaction(api_client, dataset.id, pb_reaction, endpoint) for _ in range(2)
+    ]
+    assert all(is_placeholder_reaction_id(reaction_id) for reaction_id in added)
+    assert added[0] != added[1]
 
 
-async def test_create_duplicate_reaction_without_reaction_id(
-    api_client, mock_authenticated_user, test_db_session
+@pytest.mark.parametrize("endpoint", ["create", "upload"])
+async def test_add_reaction_strips_reaction_id(
+    endpoint, api_client, mock_authenticated_user, test_db_session
 ):
     dataset = await create_test_dataset(test_db_session, mock_authenticated_user)
-    payload = {"binpb": b64encode(Reaction().SerializeToString()).decode()}
 
-    response_data1 = (
-        api_client.post(f"/api/v1/datasets/{dataset.id}/reactions", json=payload)
-        .raise_for_status()
-        .json()
+    added = _add_reaction(
+        api_client, dataset.id, Reaction(reaction_id=" test "), endpoint
     )
-    response_data2 = (
-        api_client.post(f"/api/v1/datasets/{dataset.id}/reactions", json=payload)
-        .raise_for_status()
-        .json()
+    assert added == "test"
+    # The stripped ID is what collides with the reaction already in the dataset.
+    added = _add_reaction(
+        api_client, dataset.id, Reaction(reaction_id="test "), endpoint
     )
-    assert response_data1["id"] != response_data2["id"]
-    assert response_data1["pb_reaction_id"] != response_data2["pb_reaction_id"]
+    assert is_placeholder_reaction_id(added)
 
 
 async def test_create_reaction_with_character_limitations(
@@ -234,6 +248,7 @@ async def test_create_reaction_from_scratch(
     )
     reaction_pb = load_message(b64decode(response_data["binpb"]), Reaction, "binpb")
     assert reaction_pb.reaction_id == response_data["pb_reaction_id"]
+    assert is_placeholder_reaction_id(reaction_pb.reaction_id)
 
     record_event = reaction_pb.provenance.record_created
     person = record_event.person
@@ -433,6 +448,32 @@ async def test_update_reaction(api_client, mock_authenticated_user, test_db_sess
     assert reaction_pb.reaction_id == reaction_id
 
 
+@pytest.mark.parametrize("reaction_id", ["", "   "])
+async def test_update_reaction_without_reaction_id(
+    reaction_id, api_client, mock_authenticated_user, test_db_session
+):
+    dataset = await create_test_dataset(test_db_session, mock_authenticated_user)
+    reaction = await create_test_reaction(
+        test_db_session, mock_authenticated_user, dataset
+    )
+    payload = {
+        "binpb": b64encode(
+            Reaction(reaction_id=reaction_id).SerializeToString()
+        ).decode()
+    }
+
+    response_data = (
+        api_client.patch(
+            f"/api/v1/datasets/{dataset.id}/reactions/{reaction.id}", json=payload
+        )
+        .raise_for_status()
+        .json()
+    )
+    reaction_pb = load_message(b64decode(response_data["binpb"]), Reaction, "binpb")
+    assert reaction_pb.reaction_id == response_data["pb_reaction_id"]
+    assert is_placeholder_reaction_id(reaction_pb.reaction_id)
+
+
 async def test_update_nonexistent_reaction(
     api_client, mock_authenticated_user, test_db_session
 ):
@@ -518,4 +559,4 @@ async def test_update_reaction_with_duplicate_reaction_id(
         .raise_for_status()
         .json()
     )
-    assert f"duplicate-{reaction.pb_reaction_id}" in response["pb_reaction_id"]
+    assert is_placeholder_reaction_id(response["pb_reaction_id"])
