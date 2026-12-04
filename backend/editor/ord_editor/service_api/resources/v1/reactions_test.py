@@ -448,6 +448,32 @@ async def test_update_reaction(api_client, mock_authenticated_user, test_db_sess
     assert reaction_pb.reaction_id == reaction_id
 
 
+@pytest.mark.parametrize("reaction_id", ["", "   "])
+async def test_update_reaction_without_reaction_id(
+    reaction_id, api_client, mock_authenticated_user, test_db_session
+):
+    dataset = await create_test_dataset(test_db_session, mock_authenticated_user)
+    reaction = await create_test_reaction(
+        test_db_session, mock_authenticated_user, dataset
+    )
+    payload = {
+        "binpb": b64encode(
+            Reaction(reaction_id=reaction_id).SerializeToString()
+        ).decode()
+    }
+
+    response_data = (
+        api_client.patch(
+            f"/api/v1/datasets/{dataset.id}/reactions/{reaction.id}", json=payload
+        )
+        .raise_for_status()
+        .json()
+    )
+    reaction_pb = load_message(b64decode(response_data["binpb"]), Reaction, "binpb")
+    assert reaction_pb.reaction_id == response_data["pb_reaction_id"]
+    assert is_placeholder_reaction_id(reaction_pb.reaction_id)
+
+
 async def test_update_nonexistent_reaction(
     api_client, mock_authenticated_user, test_db_session
 ):

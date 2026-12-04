@@ -251,12 +251,12 @@ class ReactionsUseCase:
             await run_in_threadpool(load_message, payload.binpb, Reaction, "binpb"),
         )
         self._enforce_attachment_limit(pb_reaction)
-        pb_reaction_id = (pb_reaction.reaction_id or "").strip()
+        pb_reaction_id = pb_reaction.reaction_id.strip()
         if len(pb_reaction_id) > MAX_CRITICAL_FIELD_LENGTH:
             raise UnprocessableEntityError(
                 f"Reaction ID {pb_reaction_id} exceeds {MAX_CRITICAL_FIELD_LENGTH} characters"
             )
-        pb_reaction.reaction_id = pb_reaction_id
+        pb_reaction.reaction_id = pb_reaction_id or new_placeholder_reaction_id()
 
         db_reaction = await self.reaction_repo.get(
             id=reaction_id, dataset_id=dataset_id

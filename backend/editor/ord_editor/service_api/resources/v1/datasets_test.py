@@ -328,7 +328,7 @@ async def test_upload_dataset_assigns_reaction_ids(
         .raise_for_status()
         .json()
     )
-    # A missing ID and each later copy of an ID, compared after stripping, gets a
+    # A missing ID, and each later copy of an ID compared after stripping, gets a
     # fresh placeholder.
     assert await _stored_reaction_ids(test_db_session, dataset["id"]) == [
         "a",
