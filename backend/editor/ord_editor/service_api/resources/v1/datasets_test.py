@@ -27,7 +27,9 @@ from sqlalchemy import delete, select
 
 from ord_editor.conftest import (
     create_test_dataset,
+    create_test_reaction,
     create_test_user_with_group,
+    is_placeholder_reaction_id,
     read_testdata_bytes,
     read_testdata_text,
 )
@@ -271,6 +273,121 @@ async def test_dataset_extend(api_client, mock_authenticated_user, test_db_sessi
 
     for item in response_data["items"]:
         assert item["pb_reaction_id"] in (reaction_id, enum_reaction_id)
+
+
+async def _stored_reaction_ids(db_session, dataset_id: int) -> list[str | None]:
+    """Returns a dataset's reaction IDs in the order stored, with None for placeholders.
+
+    Args:
+        db_session: The test database session.
+        dataset_id: The dataset whose reactions to read.
+
+    Returns:
+        Each reaction's ``pb_reaction_id``, or None where it is a placeholder, after
+        checking that it matches the reaction_id in the stored binpb and that no two
+        placeholders are the same.
+    """
+    rows = (
+        await db_session.execute(
+            select(ReactionModel.pb_reaction_id, ReactionModel.binpb)
+            .where(ReactionModel.dataset_id == dataset_id)
+            .order_by(ReactionModel.id)
+        )
+    ).all()
+    for pb_reaction_id, binpb in rows:
+        assert Reaction.FromString(binpb).reaction_id == pb_reaction_id
+    placeholders = [
+        pb_reaction_id
+        for pb_reaction_id, _ in rows
+        if is_placeholder_reaction_id(pb_reaction_id)
+    ]
+    assert len(set(placeholders)) == len(placeholders)
+    return [
+        None if is_placeholder_reaction_id(pb_reaction_id) else pb_reaction_id
+        for pb_reaction_id, _ in rows
+    ]
+
+
+async def test_upload_dataset_assigns_reaction_ids(
+    api_client, mock_authenticated_user, test_db_session
+):
+    *_, group = mock_authenticated_user
+    dataset_pb = Dataset(
+        name="reaction IDs",
+        reactions=[
+            Reaction(reaction_id=reaction_id)
+            for reaction_id in ["a", "", "  ", " b ", "b", "c", " c ", "a"]
+        ],
+    )
+
+    dataset = (
+        api_client.post(
+            f"/api/v1/groups/{group.id}/datasets/upload",
+            files={"file": ("dataset.binpb", dataset_pb.SerializeToString())},
+        )
+        .raise_for_status()
+        .json()
+    )
+    # A missing ID and each later copy of an ID, compared after stripping, gets a
+    # fresh placeholder.
+    assert await _stored_reaction_ids(test_db_session, dataset["id"]) == [
+        "a",
+        None,
+        None,
+        "b",
+        None,
+        "c",
+        None,
+        None,
+    ]
+
+
+async def test_extend_dataset_assigns_reaction_ids(
+    api_client, mock_authenticated_user, test_db_session
+):
+    dataset = await create_test_dataset(test_db_session, mock_authenticated_user)
+    await create_test_reaction(
+        test_db_session, mock_authenticated_user, dataset, Reaction(reaction_id="a")
+    )
+    extension = Dataset(
+        reactions=[
+            Reaction(reaction_id=reaction_id) for reaction_id in ["a", " a ", "d"]
+        ]
+    )
+
+    api_client.post(
+        f"/api/v1/datasets/{dataset.id}/extend",
+        files={"file": ("dataset.binpb", extension.SerializeToString())},
+    ).raise_for_status()
+    # The reaction already in the dataset keeps its ID.
+    assert await _stored_reaction_ids(test_db_session, dataset.id) == [
+        "a",
+        None,
+        None,
+        "d",
+    ]
+
+
+async def test_enumerate_dataset_assigns_reaction_ids(
+    api_client, mock_authenticated_user, test_db_session
+):
+    *_, group = mock_authenticated_user
+    # The enumeration wizard sends reactions without a reaction_id.
+    reactions = [b64encode(Reaction().SerializeToString()).decode()] * 2
+
+    dataset = (
+        api_client.post(
+            f"/api/v1/groups/{group.id}/datasets/enumerate",
+            json={"name": "enumerated", "reactions": reactions},
+        )
+        .raise_for_status()
+        .json()
+    )
+    api_client.post(
+        f"/api/v1/datasets/{dataset['id']}/enumerate/extend",
+        json={"reactions": reactions},
+    ).raise_for_status()
+    assert await _stored_reaction_ids(test_db_session, dataset["id"]) == [None] * 4
 
 
 async def test_create_dataset_with_character_limitations(

@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import os
+import re
 import time
 
 import pytest
@@ -41,6 +42,15 @@ from ord_editor.service_api.services.postgresql import get_db_session
 from ord_editor.service_api.settings import RuntimeSettings
 
 fake = Faker()
+
+# Written out rather than imported from the code under test: it pins the shape that
+# ord-schema's submission update step recognizes as an editor placeholder.
+_PLACEHOLDER_REACTION_ID_RE = re.compile("editor-[0-9a-f]{32}")
+
+
+def is_placeholder_reaction_id(reaction_id: str) -> bool:
+    """Returns True if ``reaction_id`` has the shape of an editor placeholder."""
+    return _PLACEHOLDER_REACTION_ID_RE.fullmatch(reaction_id) is not None
 
 
 def _testdata_path(filename: str):

@@ -13,7 +13,6 @@
 # limitations under the License.
 from datetime import UTC, datetime
 from typing import Any, cast
-from uuid import uuid4
 
 from fastapi import Depends
 from fastapi_pagination import Page
@@ -57,6 +56,7 @@ from ord_editor.service_api.services.pb_utils import (
     write_message,
 )
 from ord_editor.service_api.services.postgresql import get_db_session
+from ord_editor.service_api.services.reaction_ids import new_placeholder_reaction_id
 
 
 async def validate_dataset_reactions(
@@ -114,6 +114,21 @@ class ReactionsUseCase:
                 f"{MAX_REACTION_ATTACHMENTS_SIZE // (1024 * 1024)} MB"
             )
 
+    async def _settle_reaction_id(self, dataset_id: int, pb_reaction: Reaction) -> None:
+        """Strips the reaction_id; one already in the dataset becomes a placeholder.
+
+        An empty reaction_id is left for ``_create_reaction`` to fill.
+
+        Args:
+            dataset_id: The dataset the reaction is being added to.
+            pb_reaction: The reaction to add; its reaction_id is updated in place.
+        """
+        pb_reaction.reaction_id = pb_reaction.reaction_id.strip()
+        if pb_reaction.reaction_id and await self.reaction_repo.get(
+            pb_reaction_id=pb_reaction.reaction_id, dataset_id=dataset_id
+        ):
+            pb_reaction.reaction_id = new_placeholder_reaction_id()
+
     async def _create_reaction(
         self, dataset_id: int, pb_reaction: Reaction
     ) -> ReactionModel:
@@ -123,7 +138,9 @@ class ReactionsUseCase:
             raise UnprocessableEntityError(
                 f"Reaction ID {pb_reaction.reaction_id} exceeds {MAX_CRITICAL_FIELD_LENGTH} characters"
             )
-        pb_reaction.reaction_id = pb_reaction.reaction_id or uuid4().hex
+        pb_reaction.reaction_id = (
+            pb_reaction.reaction_id or new_placeholder_reaction_id()
+        )
 
         # validate reaction
         is_reaction_valid, validation = await async_validate_pb_reaction(pb_reaction)
@@ -157,14 +174,7 @@ class ReactionsUseCase:
                 "An error occurred while loading the reaction."
             ) from e
 
-        pb_reaction.reaction_id = (pb_reaction.reaction_id or "").strip()
-        if db_reaction := await self.reaction_repo.get(
-            pb_reaction_id=pb_reaction.reaction_id, dataset_id=dataset_id
-        ):
-            pb_reaction.reaction_id = (
-                f"duplicate-{db_reaction.pb_reaction_id}_{uuid4().hex}"
-            )
-
+        await self._settle_reaction_id(dataset_id, pb_reaction)
         reaction = await self._create_reaction(dataset_id, pb_reaction)
         await self.dataset_repo.update_modified_at(dataset_id)
         return reaction
@@ -205,14 +215,7 @@ class ReactionsUseCase:
                 "An error occurred while reading the file."
             ) from e
 
-        pb_reaction.reaction_id = (pb_reaction.reaction_id or "").strip()
-        if db_reaction := await self.reaction_repo.get(
-            pb_reaction_id=pb_reaction.reaction_id, dataset_id=dataset_id
-        ):
-            pb_reaction.reaction_id = (
-                f"duplicate-{db_reaction.pb_reaction_id}_{uuid4().hex}"
-            )
-
+        await self._settle_reaction_id(dataset_id, pb_reaction)
         reaction = await self._create_reaction(dataset_id, pb_reaction)
         await self.dataset_repo.update_modified_at(dataset_id)
         return reaction
