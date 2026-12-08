@@ -91,6 +91,10 @@ asset=$(grep -m1 -oE '/assets/[^"]+\.js' <<<"$index") || {
 }
 expect_header "$base$asset" '^cache-control: public, max-age=31536000, immutable'
 
+# No page is for search engines to index, at the root or at a deep link.
+expect_header "$base/" '^x-robots-tag: noindex'
+expect_header "$base/reactions/$reaction" '^x-robots-tag: noindex'
+
 # The ask page; an ask address with its question in the query goes to the same address
 # with the query as its fragment, relative to the host it was asked of.
 legacy="$base/ask?q=reactions+that+use+%40A&%40A=CCN"
