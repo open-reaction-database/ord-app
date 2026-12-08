@@ -69,6 +69,18 @@ expect_header() {
   fi
 }
 
+expect_no_header() {
+  local url=$1 pattern=$2 headers
+  headers=$(request -sfI "$url") || {
+    echo "could not fetch $url's headers" >&2
+    exit 1
+  }
+  if grep -qiE -- "$pattern" <<<"$headers"; then
+    echo "expected no header of $url to match $pattern" >&2
+    exit 1
+  fi
+}
+
 # The backend opens its corpus before it accepts connections; nginx answers 502 until
 # then. Wait up to three minutes.
 deadline=$((SECONDS + 180))
@@ -91,9 +103,12 @@ asset=$(grep -m1 -oE '/assets/[^"]+\.js' <<<"$index") || {
 }
 expect_header "$base$asset" '^cache-control: public, max-age=31536000, immutable'
 
-# No page is for search engines to index, at the root or at a deep link.
-expect_header "$base/" '^x-robots-tag: noindex'
+# Search engines may index the root, and no other page: not a deep link, and not the
+# root's index.html at its own address.
+expect_no_header "$base/" '^x-robots-tag:'
+expect_no_header "$base/?ref=smoke" '^x-robots-tag:'
 expect_header "$base/reactions/$reaction" '^x-robots-tag: noindex'
+expect_header "$base/index.html" '^x-robots-tag: noindex'
 
 # The ask page; an ask address with its question in the query goes to the same address
 # with the query as its fragment, relative to the host it was asked of.
